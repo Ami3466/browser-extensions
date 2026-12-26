@@ -16,7 +16,7 @@ function save(name,text,type){var a=document.createElement('a');a.href=URL.creat
 </script><script>zones();
 var list=['America/Los_Angeles','America/New_York','Europe/London','Europe/Berlin','Asia/Kolkata','Asia/Tokyo'],n=new Date(),pad=function(x){return(x<10?'0':'')+x},text='';
 $('date').value=n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());
-function city(z){return z.split('/').pop().replace(/_/g,' ')}
+function city(z){var c=z.split('/').pop().replace(/_/g,' ');return({Calcutta:'Kolkata',Kiev:'Kyiv',Saigon:'Ho Chi Minh City',Katmandu:'Kathmandu',Rangoon:'Yangon',Godthab:'Nuuk'})[c]||c}
 function fmt(ms,z,o){o.timeZone=z;return new Date(ms).toLocaleString(undefined,o)}
 function wall(ms,z){var p={};new Intl.DateTimeFormat('en-GB',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).forEach(function(x){p[x.type]=x.value});return p.year+'-'+p.month+'-'+p.day+' '+p.hour+':'+p.minute}
 function short(ms,z){return fmt(ms,z,{hour:'numeric',minute:'2-digit',timeZoneName:'short'})}
@@ -25,13 +25,15 @@ if(!d||!t)return;if(!zoneOk(z)){$('err').textContent='Pick a time zone from the 
 var ms=Cal.toUtc(d,t,z),w=d+' '+t;
 if(wall(ms,z)!==w)$('err').textContent='The clocks go forward in '+city(z)+' that night, so '+t+' does not exist. The time shown is one hour later.';
 else if(wall(ms+36e5,z)===w)$('err').textContent='The clocks go back in '+city(z)+' that night, so '+t+' happens twice. The first one is used.';
-var day=function(x){return fmt(ms,x,{weekday:'short',day:'numeric',month:'short',year:'numeric'})},rows=[z].concat(list.filter(function(x){return x!==z}));
+var day=function(x){return fmt(ms,x,{weekday:'short',day:'numeric',month:'short',year:'numeric'})},rows=[z].concat(list.filter(function(x){return !same(x,z)}));
 $('out').innerHTML='<table class="tz">'+rows.map(function(x,i){var a=wall(ms,x).slice(0,10),b=wall(ms,z).slice(0,10);return '<tr><th scope="row">'+Cal.esc(city(x))+'</th><td>'+Cal.esc(short(ms,x))+'<br><small>'+Cal.esc(fmt(ms,x,{weekday:'short',day:'numeric',month:'short'}))+(a>b?' <b>next day</b>':a<b?' <b>day before</b>':'')+'</small></td><td>'+(i?'<button class="rm" data-z="'+Cal.esc(x)+'" aria-label="Remove '+Cal.esc(city(x))+'">×</button>':'')+'</td></tr>'}).join('')+'</table>';
 text=rows.map(function(x){return city(x)+': '+short(ms,x)+', '+day(x)}).join('\n');$('copy').hidden=$('google').hidden=false;$('google').href=Cal.links({title:'Meeting',date:wall(ms,z).slice(0,10),time:wall(ms,z).slice(11),zone:z}).google}
-function add(){var v=$('add').value.trim(),q=v.toLowerCase().replace(/\s+/g,'_'),m='';if(!v)return;
-Array.prototype.some.call($('zones').children,function(o){var x=o.value.toLowerCase();if(x===q||x.split('/').pop()===q)m=o.value;return m});
+var NEWER={kolkata:'Asia/Kolkata',mumbai:'Asia/Kolkata',delhi:'Asia/Kolkata',new_delhi:'Asia/Kolkata',bangalore:'Asia/Kolkata',kyiv:'Europe/Kiev',ho_chi_minh:'Asia/Saigon',ho_chi_minh_city:'Asia/Saigon',hanoi:'Asia/Saigon',kathmandu:'Asia/Katmandu',yangon:'Asia/Rangoon',nuuk:'America/Godthab',beijing:'Asia/Shanghai',san_francisco:'America/Los_Angeles',seattle:'America/Los_Angeles',boston:'America/New_York',miami:'America/New_York',washington:'America/New_York',atlanta:'America/New_York',dallas:'America/Chicago',houston:'America/Chicago'};
+function same(a,b){var f=function(z){try{return new Intl.DateTimeFormat('en',{timeZone:z}).resolvedOptions().timeZone}catch(e){return z}};return f(a)===f(b)}
+function add(){var v=$('add').value.trim(),q=v.toLowerCase().replace(/\s+/g,'_'),m=NEWER[q]||'';if(!v)return;
+if(!m)Array.prototype.some.call($('zones').children,function(o){var x=o.value.toLowerCase();if(x===q||x.split('/').pop()===q)m=o.value;return m});
 if(!m&&zoneOk(v))m=v;if(!m){$('err').textContent='No time zone is called "'+v+'". Try the nearest large city.';return}
-if(list.indexOf(m)<0)list.push(m);$('add').value='';show()}
+if(!list.some(function(x){return same(x,m)}))list.push(m);$('add').value='';show()}
 $('plus').onclick=add;$('add').onkeydown=function(e){if(e.key==='Enter')add()};['date','time','zone'].forEach(function(i){$(i).addEventListener('input',show)});
 $('out').onclick=function(e){var z=e.target.getAttribute('data-z');if(z){list=list.filter(function(x){return x!==z});show()}};
 $('copy').onclick=function(){var b=this;navigator.clipboard.writeText(text).then(function(){b.textContent='Copied'},function(){$('err').textContent='Your browser blocked copying. Select the table instead.'})};show();</script></main><footer><div class="w">Made by Amit at <a href="https://flowengine.cloud">FlowEngine</a>. Questions or bugs: <a href="mailto:amit@flowengine.cloud">amit@flowengine.cloud</a>. The demo pages in the videos are made up. Find more extensions on <a href="https://extensionfinder.io/">ExtensionFinder</a>.</div></footer></body></html>

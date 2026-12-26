@@ -19,10 +19,10 @@ function show(){$('out').innerHTML='';$('err').textContent='';$('save').hidden=$
 if(!zoneOk($('zone').value.trim())){$('err').textContent='Pick a time zone from the list, such as America/New_York.';return}
 var r=Cal.toRows(evs,$('zone').value.trim()),n=r.length-1,lost=evs.length-n;
 if(!n){$('err').textContent='The file has no events with a date.';return}
-if(lost)$('err').textContent=lost+(lost===1?' event has':' events have')+' no date this page can read, so '+(lost===1?'it is':'they are')+' left out.';
+var odd=[];evs.forEach(function(e){var z=e.start&&e.start.unknownZone;if(z&&odd.indexOf(z)<0)odd.push(z)});if(odd.length)$('err').textContent='Time zone not recognised: '+odd.join(', ')+'. Those times are copied as written. ';if(lost)$('err').textContent+=lost+(lost===1?' event has':' events have')+' no date this page can read, so '+(lost===1?'it is':'they are')+' left out.';
 var keep=[0,1,2,3,4,6];$('out').innerHTML='<p><b>'+n+(n===1?' event':' events')+' ready</b>'+(n>20?', first 20 shown':'')+'</p><div style="overflow-x:auto" tabindex="0" role="region" aria-label="Events"><table>'+r.slice(0,21).map(function(x,i){return '<tr>'+keep.map(function(k){var t=i?'td':'th';return '<'+t+'>'+Cal.esc(String(x[k]).slice(0,80))+'</'+t+'>'}).join('')+'</tr>'}).join('')+'</table></div>';$('save').hidden=$('copy').hidden=false;$('copy').textContent='Copy for a spreadsheet'}
 function rows(){return Cal.toRows(evs,$('zone').value.trim())}
-function read(f){if(f)f.text().then(function(t){evs=Cal.parseIcs(t);show();if(!evs)$('err').textContent='This is not a calendar file. It should start with BEGIN:VCALENDAR.'})}
+function read(f){if(f)f.arrayBuffer().then(function(b){evs=Cal.parseIcs(Cal.decode(b,true));show();if(!evs)$('err').textContent='This is not a calendar file. It should start with BEGIN:VCALENDAR.'})}
 $('file').onchange=function(){read(this.files[0])};$('zone').addEventListener('input',show);
 $('drop').ondragover=function(e){e.preventDefault()};$('drop').ondrop=function(e){e.preventDefault();read(e.dataTransfer.files[0])};
 $('save').onclick=function(){save('calendar.csv','\ufeff'+Cal.toCsv(rows()),'text/csv')};

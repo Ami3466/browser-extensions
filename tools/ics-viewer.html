@@ -12,17 +12,18 @@ function zones(){var z=[];try{z=Intl.supportedValuesOf('timeZone')}catch(e){}if(
 function zoneOk(z){try{new Intl.DateTimeFormat('en',{timeZone:z});return !!z}catch(e){return false}}
 function save(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:(type||'text/calendar')+';charset=utf-8'}));a.download=name;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1e4)}
 </script><script>
-function show(t){var e=Cal.parseIcs(t);$('out').innerHTML='';$('err').textContent='';
+var last='';function show(t,all){var e=Cal.parseIcs(t);$('out').innerHTML='';$('err').textContent='';
 if(!e){$('err').textContent='This is not a calendar file. It should start with BEGIN:VCALENDAR.';return}
 e=e.filter(function(x){return x.start});if(!e.length){$('err').textContent='The file has no events with a date.';return}
 var ms=function(w){return w.ms||Cal.toUtc(w.date,w.time||'00:00',w.zone||here)};e.sort(function(a,b){return ms(a.start)-ms(b.start)});
-var h='<p><b>'+e.length+(e.length===1?' event':' events')+'</b>'+(e.length>200?', first 200 shown':'')+'. Times in '+Cal.esc(here)+'.</p>';
-e.slice(0,200).forEach(function(x){var s=x.start,n=x.end,ev={title:x.title||'Event',location:x.location,notes:x.notes},w;
+var from=0,total=e.length;if(total>200&&all!==true){var now=Date.now()-864e5;while(from<total-200&&ms(e[from].start)<now)from++;e=e.slice(from,from+200)}
+var h='<p><b>'+total+(total===1?' event':' events')+'</b>'+(e.length<total?(from?', 200 shown, older ones left out':', first 200 shown'):'')+'. Times in '+Cal.esc(here)+'.</p>'+(e.length<total?'<p><button type="button" id="all">Show all '+total+'</button></p>':'');
+e.forEach(function(x){var s=x.start,n=x.end,ev={title:x.title||'Event',location:x.location,notes:x.notes},w;
 if(s.allDay){ev.allDay=true;ev.date=s.date;ev.endDate=n&&n.date>s.date?n.date:s.date;var f=function(d){return new Date(d+'T00:00Z').toLocaleDateString(undefined,{timeZone:'UTC',weekday:'short',day:'numeric',month:'long',year:'numeric'})};w=f(ev.date)+(ev.endDate>ev.date?' to '+f(ev.endDate):'')+', all day'}
 else{var a=ms(s),b=n?ms(n):0,i=new Date(a).toISOString();ev.zone='UTC';ev.date=i.slice(0,10);ev.time=i.slice(11,16);if(b>a){i=new Date(b).toISOString();ev.endDate=i.slice(0,10);ev.endTime=i.slice(11,16)}
 var o={weekday:'short',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'};w=new Date(a).toLocaleString(undefined,o);if(b>a)w+=' to '+(new Date(a).toDateString()===new Date(b).toDateString()?new Date(b).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):new Date(b).toLocaleString(undefined,o));
 if(!s.ms)w+=s.unknownZone?' (time zone "'+s.unknownZone+'" not recognised, shown as written)':' (no time zone in the file, shown as written)'}
-var l=Cal.links(ev);h+='<div class="ev"><h3>'+Cal.esc(ev.title)+'</h3><p>'+Cal.esc(w)+(x.repeats?' · repeats':'')+(x.cancelled?' · cancelled':'')+'</p>'+(x.location?'<p>'+Cal.esc(x.location)+'</p>':'')+(x.notes?'<p>'+Cal.esc(x.notes.slice(0,600))+(x.notes.length>600?'…':'')+'</p>':'')+'<p><a target="_blank" rel="noopener" href="'+Cal.esc(l.google)+'">Google Calendar</a><a target="_blank" rel="noopener" href="'+Cal.esc(l.outlook)+'">Outlook.com</a></p></div>'});$('out').innerHTML=h}
-function read(f){if(f)f.text().then(show)}$('file').onchange=function(){read(this.files[0])};
+var l=Cal.links(ev);h+='<div class="ev"><h3>'+Cal.esc(ev.title)+'</h3><p>'+Cal.esc(w)+(x.repeats?' · repeats'+(x.changed?', some dates cancelled or moved':'')+(x.firstGone?' (this first date is cancelled)':''):'')+(x.cancelled?' · cancelled':'')+'</p>'+(x.location?'<p>'+Cal.esc(x.location)+'</p>':'')+(x.notes?'<p>'+Cal.esc(x.notes.slice(0,600))+(x.notes.length>600?'…':'')+'</p>':'')+'<p><a target="_blank" rel="noopener" href="'+Cal.esc(l.google)+'">Google Calendar</a><a target="_blank" rel="noopener" href="'+Cal.esc(l.outlook)+'">Outlook.com</a></p></div>'});$('out').innerHTML=h;if($('all'))$('all').onclick=function(){show(last,true)}}
+function read(f){if(f)f.arrayBuffer().then(function(b){last=Cal.decode(b,true);show(last)})}$('file').onchange=function(){read(this.files[0])};
 $('drop').ondragover=function(e){e.preventDefault()};$('drop').ondrop=function(e){e.preventDefault();read(e.dataTransfer.files[0])};
 </script></main><footer><div class="w">Made by Amit at <a href="https://flowengine.cloud">FlowEngine</a>. Questions or bugs: <a href="mailto:amit@flowengine.cloud">amit@flowengine.cloud</a>. The demo pages in the videos are made up. Find more extensions on <a href="https://extensionfinder.io/">ExtensionFinder</a>.</div></footer></body></html>
