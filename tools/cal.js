@@ -159,6 +159,21 @@
     });
     return { events: events, errors: errors, dayFirst: dayFirst, unsure: unsure };
   }
-  var api = { offset: offset, toUtc: toUtc, range: range, links: links, toIcs: toIcs, parseIcs: parseIcs, parseCsv: parseCsv, readDate: readDate, readTime: readTime, sheetToEvents: sheetToEvents, esc: esc };
+  // Parsed .ics events => rows for a spreadsheet, oldest first. Times are written in `zone`; times without a zone stay as they are.
+  function toRows(events, zone) {
+    var ms = function (w) { return w.ms || toUtc(w.date, w.time || '00:00', w.zone || zone); };
+    var at = function (w) { if (!w) return ['', '']; if (w.allDay) return [w.date, '']; if (!w.ms) return [w.date, w.time]; var i = new Date(w.ms + offset(zone, w.ms) * 6e4).toISOString(); return [i.slice(0, 10), i.slice(11, 16)]; };
+    var list = events.filter(function (e) { return e.start; }).sort(function (a, b) { return ms(a.start) - ms(b.start); });
+    return [['Subject', 'Start Date', 'Start Time', 'End Date', 'End Time', 'All Day Event', 'Location', 'Description', 'Repeats', 'Cancelled']].concat(list.map(function (e) {
+      var s = at(e.start), n = at(e.end || (e.start.allDay ? e.start : null));
+      return [e.title, s[0], s[1], n[0], n[1], e.start.allDay ? 'True' : 'False', e.location, e.notes, e.repeats, e.cancelled ? 'True' : ''];
+    }));
+  }
+  // A cell that starts like a formula gets a leading ' so a spreadsheet shows it as text.
+  function toCsv(rows, sep) {
+    sep = sep || ',';
+    return rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c).replace(/\r\n?/g, '\n'); if (/^[\s]*[=+\-@]/.test(c)) c = "'" + c; return /["\n,;\t]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(sep); }).join('\r\n') + '\r\n';
+  }
+  var api = { toRows: toRows, toCsv: toCsv, offset: offset, toUtc: toUtc, range: range, links: links, toIcs: toIcs, parseIcs: parseIcs, parseCsv: parseCsv, readDate: readDate, readTime: readTime, sheetToEvents: sheetToEvents, esc: esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Cal = api;
 })(this);
