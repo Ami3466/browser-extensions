@@ -106,7 +106,76 @@
       else cell += c;
     }
     if (cell || row.length) { row.push(cell); rows.push(row); }
+    rows.forEach(function (r, i) { r.n = i + 1; }); // the row number people see in their spreadsheet
     return rows.filter(function (r) { return r.some(function (x) { return x.trim(); }); });
+  }
+  // ── Excel (.xlsx) ── a zip of XML files. Read here, so that the file stays on the computer.
+  function xml(s) { return s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, function (_, h, d, n) { return n ? { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[n.toLowerCase()] : String.fromCodePoint(h ? parseInt(h, 16) : +d); }).replace(/_x000D_/g, ''); }
+  function attr(s, n) { var m = new RegExp('(?:^|\\s)' + n + '=(?:"([^"]*)"|\'([^\']*)\')').exec(s); return m ? xml(m[1] != null ? m[1] : m[2]) : ''; }
+  function tags(s, n) { var out = [], m, re = new RegExp('<(?:\\w+:)?' + n + '(?=[\\s/>])([^>]*?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?' + n + '>)', 'g'); while ((m = re.exec(s))) out.push({ a: m[1], t: m[2] || '' }); return out; }
+  function words(s) { return tags(s.replace(/<(?:\w+:)?rPh[\s>][\s\S]*?<\/(?:\w+:)?rPh>/g, ''), 't').map(function (t) { return xml(t.t); }).join(''); }
+  // What a number format shows: 'd' a date, 't' a time, 'dt' both, '' a plain number.
+  function kind(id, code) {
+    if (code == null) return id >= 14 && id <= 17 || id >= 27 && id <= 31 || id >= 34 && id <= 36 || id >= 50 && id <= 58 ? 'd' : id >= 18 && id <= 21 || id === 32 || id === 33 || id >= 45 && id <= 47 ? 't' : id === 22 ? 'dt' : '';
+    code = code.replace(/"[^"]*"|\\.|[_*]./g, '').split(';')[0].replace(/\[(h+|m+|s+)\]/gi, '$1').replace(/\[[^\]]*\]/g, '');
+    if (/general/i.test(code)) return '';
+    var t = /[hs]/i.test(code), d = /[dy]/i.test(code) || !t && /m/i.test(code);
+    return (d ? 'd' : '') + (t ? 't' : '');
+  }
+  function serial(n, k, y1904) {
+    var min = Math.round(n * 1440), x = new Date(Date.UTC(1899, 11, 30 + (y1904 ? 1462 : 0)) + (k === 'd' ? Math.floor(n) * 1440 : min) * 6e4), iso = isNaN(x) ? '' : x.toISOString();
+    return !iso ? String(n) : k === 'd' ? iso.slice(0, 10) : k === 't' ? iso.slice(11, 16) : iso.slice(0, 16).replace('T', ' ');
+  }
+  function unzip(buf) {
+    var v = new DataView(buf), e = buf.byteLength - 22, files = {};
+    while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+    if (e < 0) throw new Error('zip');
+    for (var i = 0, n = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true); i < n; i++) {
+      var len = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true), name = new TextDecoder().decode(new Uint8Array(buf, p + 46, len));
+      files[name.replace(/^\//, '').toLowerCase()] = { how: v.getUint16(p + 10, true), from: at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), size: v.getUint32(p + 20, true) };
+      p += 46 + len + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    }
+    return function (name) {
+      var f = files[name.replace(/^\//, '').toLowerCase()];
+      if (!f) return Promise.resolve('');
+      var s = new Blob([new Uint8Array(buf, f.from, f.size)]).stream();
+      return new Response(f.how ? s.pipeThrough(new DecompressionStream('deflate-raw')) : s).text();
+    };
+  }
+  // ArrayBuffer => { csv, sheet, sheets } for the first sheet that is not hidden. Rejects with a sentence to show.
+  function readXlsx(buf) {
+    var b = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)), file;
+    if (b[0] === 0xd0 && b[1] === 0xcf) return Promise.reject(new Error('This is an old Excel file (.xls) or it has a password. In Excel, use Save As, choose .xlsx without a password, and try again.'));
+    try { file = unzip(buf); } catch (e) { return Promise.reject(new Error('This file could not be opened. Save it as .xlsx or .csv and try again.')); }
+    return Promise.all(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml', 'xl/styles.xml'].map(file)).then(function (x) {
+      var all = tags(x[0], 'sheet').filter(function (s) { return !/hidden/i.test(attr(s.a, 'state')); }), sh = all[0];
+      var rel = sh && tags(x[1], 'Relationship').filter(function (r) { return attr(r.a, 'Id') === attr(sh.a, '(?:\\w+:)?id'); })[0];
+      if (!rel) throw new Error('This is not an Excel file with a sheet in it. Save your list as .xlsx or .csv and try again.');
+      var target = attr(rel.a, 'Target'), y1904 = /<(?:\w+:)?workbookPr[^>]*date1904=["'](1|true)/.test(x[0]);
+      var text = tags(x[2], 'si').map(function (s) { return words(s.t); }), codes = {};
+      tags(x[3], 'numFmt').forEach(function (f) { codes[attr(f.a, 'numFmtId')] = attr(f.a, 'formatCode'); });
+      var kinds = tags((tags(x[3], 'cellXfs')[0] || { t: '' }).t, 'xf').map(function (f) { var id = attr(f.a, 'numFmtId'); return kind(+id, codes[id]); });
+      return file(target[0] === '/' ? target : 'xl/' + target).then(function (s) {
+        var rows = [];
+        tags((tags(s, 'sheetData')[0] || { t: '' }).t, 'row').forEach(function (r) {
+          var n = (+attr(r.a, 'r') || rows.length + 1) - 1, row = [];
+          if (n > 20000) return;
+          while (rows.length < n) rows.push([]);
+          tags(r.t, 'c').forEach(function (c) {
+            var ref = /^[A-Z]+/.exec(attr(c.a, 'r')), col = ref ? ref[0].split('').reduce(function (a, l) { return a * 26 + l.charCodeAt(0) - 64; }, 0) - 1 : row.length, t = attr(c.a, 't'), v = tags(c.t, 'v')[0], k = kinds[+attr(c.a, 's') || 0];
+            if (col > 200) return;
+            v = v ? xml(v.t) : '';
+            while (row.length < col) row.push('');
+            row[col] = t === 's' ? text[+v] || '' : t === 'inlineStr' ? words(c.t) : t === 'b' ? (v === '1' ? 'TRUE' : 'FALSE') : t === 'e' ? '' : t === 'd' ? v.replace('T', ' ').slice(0, 16).replace(/ 00:00$/, '') : t !== 'str' && v && k && isFinite(v) ? serial(+v, k, y1904) : v;
+          });
+          rows[n] = row;
+        });
+        while (rows.length && !rows[rows.length - 1].some(Boolean)) rows.pop();
+        var wide = rows.reduce(function (a, r) { return Math.max(a, r.reduce(function (z, c, i) { return c ? i + 1 : z; }, 0)); }, 1);
+        if (!rows.length) throw new Error('The first sheet, “' + attr(sh.a, 'name') + '”, is empty. Move your list to the first sheet and try again.');
+        return { sheet: attr(sh.a, 'name'), sheets: all.length, csv: rows.map(function (r) { return Array.from({ length: wide }, function (_, i) { var c = String(r[i] || '').replace(/\r\n?/g, '\n'); return /["\n,;\t]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n') };
+      });
+    });
   }
   var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
   function readDate(s, dayFirst) {
@@ -133,7 +202,10 @@
     var head = rows[0].map(function (h) { return h.trim().toLowerCase(); });
     Object.keys(COLS).forEach(function (k) { COLS[k].some(function (n) { var i = head.indexOf(n); if (i >= 0) at[k] = i; return i >= 0; }); });
     if (at.title == null || at.date == null) return { events: [], errors: ['The first row needs a column named Subject and one named Start Date.'] };
-    var get = function (r, k) { return at[k] == null ? '' : (r[at[k]] || '').trim(); };
+    // One cell can hold the date and the time: "2027-02-18 18:00".
+    var both2 = function (s) { var m = /^(.*\d)(?:,?\s+|T)(\d{1,2}:\d{2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?)$/i.exec(s); return m && (readDate(m[1]) || readDate(m[1], true)) ? [m[1], m[2]] : [s, '']; };
+    var raw = function (r, k) { return at[k] == null ? '' : (r[at[k]] || '').trim(); };
+    var get = function (r, k) { return k === 'date' || k === 'endDate' ? both2(raw(r, k))[0] : k === 'time' ? raw(r, k) || both2(raw(r, 'date'))[1] : k === 'endTime' ? raw(r, k) || both2(raw(r, 'endDate'))[1] : raw(r, k); };
     var dayFirst = order === 'dmy', unsure = false;
     if (order === 'auto' || !order) {
       var d = 0, m = 0, both = 0;
@@ -141,9 +213,11 @@
       dayFirst = d > m; unsure = both > 0 && !d && !m;
     }
     rows.slice(1).forEach(function (r, i) {
-      var n = 'Row ' + (i + 2) + ': ', ev = { title: get(r, 'title'), location: get(r, 'location'), notes: get(r, 'notes'), zone: zone };
+      var n = 'Row ' + (r.n || i + 2) + ': ', ev = { title: get(r, 'title'), location: get(r, 'location'), notes: get(r, 'notes'), zone: zone };
       ev.date = readDate(get(r, 'date'), dayFirst);
+      if (!ev.title && r.every(function (c) { return /^(true|false)?$/i.test(c.trim()); })) return; // an unused row with a tick box
       if (!ev.title) return errors.push(n + 'no title.');
+      if (!get(r, 'date')) return errors.push(n + 'no date.');
       if (!ev.date) return errors.push(n + 'could not read the date "' + get(r, 'date') + '".');
       var ed = get(r, 'endDate'), t = get(r, 'time'), et = get(r, 'endTime');
       ev.endDate = ed ? readDate(ed, dayFirst) : ev.date;
@@ -174,6 +248,6 @@
     sep = sep || ',';
     return rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c).replace(/\r\n?/g, '\n'); if (/^[\s]*[=+\-@]/.test(c)) c = "'" + c; return /["\n,;\t]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(sep); }).join('\r\n') + '\r\n';
   }
-  var api = { toRows: toRows, toCsv: toCsv, offset: offset, toUtc: toUtc, range: range, links: links, toIcs: toIcs, parseIcs: parseIcs, parseCsv: parseCsv, readDate: readDate, readTime: readTime, sheetToEvents: sheetToEvents, esc: esc };
+  var api = { toRows: toRows, toCsv: toCsv, offset: offset, toUtc: toUtc, range: range, links: links, toIcs: toIcs, parseIcs: parseIcs, parseCsv: parseCsv, readXlsx: readXlsx, readDate: readDate, readTime: readTime, sheetToEvents: sheetToEvents, esc: esc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Cal = api;
 })(this);
