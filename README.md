@@ -9,6 +9,7 @@ They run in your browser. Nothing is uploaded, and there is no account.
 - [ICS file viewer](https://ami3466.github.io/browser-extensions/tools/ics-viewer.html): see what is inside an .ics file before you add it
 - [CSV to ICS converter](https://ami3466.github.io/browser-extensions/tools/csv-to-ics.html): turn a spreadsheet of dates into a calendar file
 - [ICS to CSV converter](https://ami3466.github.io/browser-extensions/tools/ics-to-csv.html): open a calendar file in Excel or Google Sheets
+- [Time zone converter](https://ami3466.github.io/browser-extensions/tools/time-zone-converter.html): one meeting time in several cities, with the right date
 - [Add to calendar link generator](https://ami3466.github.io/browser-extensions/tools/add-to-calendar-link.html): links for Google and Outlook, and an .ics file for Apple
 
 The code of the tools is in [tools/](tools/).
