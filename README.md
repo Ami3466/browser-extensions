@@ -27,7 +27,7 @@ The code of the tools is in [tools/](tools/).
 ## Guides
 
 - [Can an .ics file be malicious?](https://ami3466.github.io/browser-extensions/guides/is-ics-file-safe.html)
-- [How to add many events to Google Calendar at once](https://ami3466.github.io/browser-extensions/guides/add-many-events-to-google-calendar.html)
+- [How to add events to Google Calendar from Excel or a CSV file](https://ami3466.github.io/browser-extensions/guides/add-many-events-to-google-calendar.html)
 - [How to add an .ics file to an iPhone calendar](https://ami3466.github.io/browser-extensions/guides/ics-file-on-iphone.html)
 
 Found a bug? [Open an issue](https://github.com/Ami3466/browser-extensions/issues).
