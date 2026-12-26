@@ -1,6 +1,18 @@
-# Two small Chrome extensions
+# Add to Calendar and Clean Feed
 
-Demo pages for two extensions. The site is at https://ami3466.github.io/browser-extensions/
+Two small Chrome extensions, a few free calendar tools, and guides. The site is at https://ami3466.github.io/browser-extensions/
+
+## Free tools
+
+They run in your browser. Nothing is uploaded, and there is no account.
+
+- [ICS file viewer](https://ami3466.github.io/browser-extensions/tools/ics-viewer.html): see what is inside an .ics file before you add it
+- [CSV to ICS converter](https://ami3466.github.io/browser-extensions/tools/csv-to-ics.html): turn a spreadsheet of dates into a calendar file
+- [Add to calendar link generator](https://ami3466.github.io/browser-extensions/tools/add-to-calendar-link.html): links for Google and Outlook, and an .ics file for Apple
+
+The code of the three tools is in [tools/](tools/).
+
+## Extensions
 
 **[Add to Calendar](https://chromewebstore.google.com/detail/add-to-calendar/mhdojfnnafncbfaeepfbijinpbkdeaif)** saves an event, flight or booking from any page, with the date and time filled in. [Demo and details](https://ami3466.github.io/browser-extensions/add-to-calendar/)
 
@@ -10,4 +22,10 @@ Demo pages for two extensions. The site is at https://ami3466.github.io/browser-
 
 ![Clean Feed with images hidden](img/cf-text.jpg)
 
-Found a bug? Open an issue here.
+## Guides
+
+- [Can an .ics file be malicious?](https://ami3466.github.io/browser-extensions/guides/is-ics-file-safe.html)
+- [How to add many events to Google Calendar at once](https://ami3466.github.io/browser-extensions/guides/add-many-events-to-google-calendar.html)
+- [How to add an .ics file to an iPhone calendar](https://ami3466.github.io/browser-extensions/guides/ics-file-on-iphone.html)
+
+Found a bug? [Open an issue](https://github.com/Ami3466/browser-extensions/issues).
